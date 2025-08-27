@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>TaskMaster - JARVIS (Advanced)</title>
+  <style>
+    /* ---------- Basic layout + neon theme + responsive ---------- */
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+    :root{
+      --bg:#0a0f1c; --panel:#111827; --accent:#00f0ff; --accent-2:#22c55e;
+      --danger:#ff4444; --muted:#1a2236; --text:#e6f7ff;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; font-family:'Orbitron',sans-serif; -webkit-font-smoothing:antialiased;}
+    body{
+      background: radial-gradient(1200px 800px at 10% 10%, rgba(0,16,28,0.24), transparent),
+                  linear-gradient(135deg,#071022,#0b0f1a 40%, #101428 100%);
+      color:var(--text);
+      display:flex; align-items:center; justify-content:center; padding:18px;
+    }
+
+    .container{
+      width:100%; max-width:1100px; border-radius:12px; padding:18px;
+      border:3px solid var(--accent);
+      background: linear-gradient(180deg, rgba(10,18,30,0.85), rgba(8,12,20,0.9));
+      box-shadow:0 10px 40px rgba(0,240,255,0.06);
+    }
+
+    header{display:flex;flex-direction:column;gap:8px}
+    h1{margin:0;text-align:center;color:var(--accent);font-size:28px}
+    .top-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap; justify-content:space-between}
+
+    /* input area */
+    .task-input{display:flex;gap:8px;flex:1;align-items:center;flex-wrap:wrap}
+    input[type="text"], select{
+      background:var(--muted); border:1px solid rgba(255,153,0,0.8); color:var(--text);
+      padding:10px 12px; border-radius:8px; font-size:14px; min-width:0;
+    }
+    select{cursor:pointer}
+    button.add-btn{background:var(--accent); color:#001; padding:10px 14px; border-radius:8px; border:none; cursor:pointer; font-weight:700}
+
+    /* layout */
+    .grid{display:grid; grid-template-columns: 1fr 320px; gap:18px; margin-top:14px}
+    .left-panel, .right-panel{
+      border-radius:10px; padding:12px; background:linear-gradient(180deg, rgba(12,16,22,0.6), rgba(6,10,16,0.4));
+      border:1px solid rgba(255,68,68,0.06);
+    }
+
+    /* tasks */
+    .task{border-radius:8px;padding:10px;border:1px solid rgba(255,68,68,0.14); margin-bottom:10px; display:flex; flex-direction:column; gap:8px; background:linear-gradient(180deg, rgba(10,14,20,0.6), rgba(8,12,18,0.45))}
+    .task-info{display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap}
+    .task-left{display:flex;gap:10px;align-items:center}
+    .task-name{font-weight:700;font-size:15px;color:#eafcff}
+    .task-meta{font-size:12px;color:#ffccaa}
+    .task-right{text-align:right;font-size:13px;color:#cff8ff}
+
+    .task-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .task-actions button{background:transparent;border:1px solid var(--accent);color:var(--accent);padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+    .task-actions button.danger{border-color:var(--danger); color:var(--danger)}
+
+    /* progress */
+    .progress-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .progress-bar{background:#07101a;height:12px;border-radius:999px;overflow:hidden;flex:1;border:1px solid rgba(255,255,255,0.03)}
+    .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#66f7ff);transition:width .25s linear}
+
+    /* right panel */
+    .right-panel{display:flex;flex-direction:column;gap:12px}
+    .stat{font-size:14px;color:#dff9f9}
+    .deleted-list{max-height:160px;overflow:auto;border-radius:8px;padding:8px;background:var(--glass);border:1px dashed rgba(255,255,255,0.02)}
+    .deleted-item{display:flex;justify-content:space-between;align-items:center;padding:6px;border-bottom:1px solid rgba(255,255,255,0.02);color:#cfeff;font-size:13px}
+    .small-btn{padding:10px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:700}
+    .clear-btn{background:var(--danger);color:#fff}
+    .analytics-btn{background:var(--accent-2);color:#001}
+
+    /* modals */
+    .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);justify-content:center;align-items:center;z-index:9999;padding:18px}
+    .modal.open{display:flex}
+    .modal-card{background:linear-gradient(180deg,#0e1622,#07101a);padding:18px;border-radius:12px;border:2px solid var(--accent);width:100%;max-width:420px;color:var(--text);text-align:center}
+    .modal-card h3{margin:0 0 10px 0;color:var(--accent)}
+    .modal-actions{margin-top:12px;display:flex;gap:10px;justify-content:center}
+    .btn-yes{background:var(--accent-2);color:#022;padding:10px 14px;border-radius:8px;border:none;cursor:pointer}
+    .btn-no{background:var(--danger);color:#fff;padding:10px 14px;border-radius:8px;border:none;cursor:pointer}
+
+    /* custom duration input inside modal */
+    .custom-input{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:var(--muted);color:var(--text);font-size:14px}
+
+    /* responsive adjustments */
+    @media (max-width:980px){
+      .grid{grid-template-columns: 1fr}
+      .right-panel{order:2}
+      .left-panel{order:1}
+      .task-actions button{padding:10px 12px}
+    }
+    @media (max-width:480px){
+      h1{font-size:20px}
+      .task-name{font-size:14px}
+      .task-meta{font-size:12px}
+      .task-right{font-size:12px}
+      .task-actions button{font-size:13px;padding:12px}
+      .small-btn{padding:10px 12px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="TaskMaster JARVIS">
+    <header>
+      <h1>TaskMaster - JARVIS</h1>
+      <div class="top-row">
+        <div class="task-input" style="flex:1">
+          <input id="taskName" type="text" placeholder="Enter task..." aria-label="task name" />
+          <select id="taskTimeSelect" aria-label="task duration" onchange="onTimeSelectChange(this.value)">
+            <option value="">-- Duration --</option>
+            <option value="+15m">+15m</option>
+            <option value="+30m">+30m</option>
+            <option value="+45m">+45m</option>
+            <option value="+1h">+1h</option>
+            <option value="+2h">+2h</option>
+            <option value="+1w">+1w</option>
+            <option value="__custom__">Custom...</option>
+          </select>
+
+          <select id="taskCategory" aria-label="category">
+            <option>General</option>
+            <option>Work</option>
+            <option>Study</option>
+            <option>Personal</option>
+          </select>
+
+          <button class="add-btn" onclick="addTask()">Add</button>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="small-btn clear-btn" onclick="confirmAction('clearCompleted')">Clear Completed</button>
+          <button class="small-btn analytics-btn" onclick="showAnalytics()">Show Analytics</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid" aria-live="polite">
+      <section class="left-panel" id="leftPanel">
+        <div id="taskList" aria-label="task list"><!-- tasks --></div>
+
+        <div style="margin-top:12px">
+          <div class="progress-row">
+            <div id="progressText">Task Completion: 0%</div>
+            <div id="pointsText" style="color:#bffafc">Points: 0</div>
+          </div>
+          <div style="height:8px;margin-top:8px" class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        </div>
+      </section>
+
+      <aside class="right-panel" id="rightPanel">
+        <div>
+          <h3>Analytics</h3>
+          <div class="stat" id="statTotal">Total tasks: 0</div>
+          <div class="stat" id="statCompleted">Completed: 0</div>
+          <div class="stat" id="statPending">Pending: 0</div>
+          <div class="stat" id="statAvgEff">Avg Efficiency: 0%</div>
+        </div>
+
+        <div>
+          <h3>Deleted / Trash</h3>
+          <div class="deleted-list" id="deletedList"><!-- deleted items --></div>
+          <div style="margin-top:8px;display:flex;gap:8px;justify-content:space-between">
+            <button class="small-btn" onclick="openDeletedRestore()">Restore Deleted</button>
+            <button class="small-btn" onclick="confirmAction('emptyTrash')">Empty Trash</button>
+          </div>
+        </div>
+
+        <div style="margin-top:auto">
+          <h3>Helpers</h3>
+          <div class="stat">Time format examples: <code>+0.5h</code> (30m), <code>+30m</code>, <code>+1w</code></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal" id="confirmModal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal-card" role="document">
+      <h3 id="confirmTitle">Are you sure?</h3>
+      <p id="confirmBody" style="margin-top:8px;color:#bfeff6">Confirm the action to proceed.</p>
+      <div class="modal-actions">
+        <button class="btn-yes" onclick="proceedAction()">Yes</button>
+        <button class="btn-no" onclick="closeModal()">No</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Duration Modal (centered square style) -->
+  <div class="modal" id="customModal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal-card" role="document" style="max-width:360px;">
+      <h3>Custom Duration</h3>
+      <p style="margin-top:6px;color:#bfeff6">Enter duration like <code>+0.5h</code>, <code>+30m</code>, <code>+1w</code></p>
+      <input id="customDurationInput" class="custom-input" placeholder="+0.5h or +30m" aria-label="custom duration" />
+      <div class="modal-actions" style="margin-top:12px;">
+        <button class="btn-yes" onclick="confirmCustomDuration()">Set</button>
+        <button class="btn-no" onclick="closeCustomModal()">Cancel</button>
+      </div>
+      <p id="customError" style="color:#ffb6b6;margin-top:8px;display:none;font-size:13px"></p>
+    </div>
+  </div>
+
+  <!-- Deleted Restore Modal -->
+  <div class="modal" id="restoreModal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal-card" role="document" style="max-width:560px">
+      <h3>Restore Deleted Task</h3>
+      <div id="restoreList" style="margin-top:12px;max-height:260px;overflow:auto;text-align:left"></div>
+      <div class="modal-actions" style="margin-top:10px;">
+        <button class="btn-no" onclick="closeRestoreModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ------------------------
+       Data & storage
+       ------------------------ */
+    let tasks = [];          // active tasks
+    let deletedTasks = [];   // trash
+    let points = 0;
+
+    // pending action for confirmation modal
+    let pendingAction = null;
+    let pendingArgs = null;
+
+    // global tick
+    let globalTick = null;
+
+    /* ---------- helpers ---------- */
+    function nowMs(){ return Date.now(); }
+
+    function parseDuration(input){
+      if(!input) return 0;
+      const s = input.trim().toLowerCase();
+      const cleaned = s.replace(/^\+/, '');
+      const num = parseFloat(cleaned);
+      if(isNaN(num)) return 0;
+      if(cleaned.includes('w')) return Math.round(num * 7 * 24 * 3600);
+      if(cleaned.includes('h')) return Math.round(num * 3600);
+      if(cleaned.includes('m')) return Math.round(num * 60);
+      return Math.round(num * 3600);
+    }
+
+    function formatTime(secs){
+      if(!secs || secs < 0) secs = 0;
+      const h = Math.floor(secs/3600), m = Math.floor((secs%3600)/60), s = secs%60;
+      if(h>0) return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+      return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    }
+
+    function saveState(){
+      try {
+        localStorage.setItem('tm_tasks', JSON.stringify(tasks.map(t=>({...t, dueTime: t.dueTime? t.dueTime.getTime(): null}))));
+        localStorage.setItem('tm_deleted', JSON.stringify(deletedTasks.map(t=>({...t, dueTime: t.dueTime? t.dueTime.getTime(): null}))));
+        localStorage.setItem('tm_points', String(points));
+      } catch(e){ console.warn('save failed', e); }
+    }
+
+    function loadState(){
+      const sTasks = localStorage.getItem('tm_tasks');
+      const sDel = localStorage.getItem('tm_deleted');
+      const sPoints = localStorage.getItem('tm_points');
+      if(sTasks){
+        try{
+          const parsed = JSON.parse(sTasks);
+          tasks = parsed.map(p => ({
+            id:p.id, name:p.name, category:p.category,
+            duration: p.duration||0,
+            dueTime: p.dueTime ? new Date(p.dueTime) : null,
+            elapsed: p.elapsed||0, status: p.status||'pending',
+            efficiency: p.efficiency||0, points: p.points||0,
+            totalPaused: p.totalPaused||0, pauseStart: p.pauseStart||null
+          }));
+        }catch(e){ tasks=[]; }
+      }
+      if(sDel){
+        try{
+          const parsed = JSON.parse(sDel);
+          deletedTasks = parsed.map(p => ({...p, dueTime: p.dueTime ? new Date(p.dueTime) : null}));
+        }catch(e){ deletedTasks = []; }
+      }
+      if(sPoints) points = Number(sPoints)||0;
+    }
+
+    /* ---------- rendering ---------- */
+    function escapeHtml(text){
+      if(!text) return '';
+      return text.replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[m]));
+    }
+
+    function render(){
+      const list = document.getElementById('taskList');
+      list.innerHTML = '';
+
+      tasks.forEach(task=>{
+        task.efficiency = Math.min(100, Math.floor((task.elapsed / (task.duration||1)) * 100));
+        const dueStr = task.dueTime ? task.dueTime.toLocaleString([], {hour:'2-digit', minute:'2-digit'}) : '--';
+
+        const div = document.createElement('div');
+        div.className = 'task';
+        div.innerHTML = `
+          <div class="task-info">
+            <div class="task-left">
+              <input type="checkbox" ${task.status==='completed'?'checked':''} aria-label="complete" onclick="confirmAction('completeTask', ${task.id})"/>
+              <div>
+                <div class="task-name">${escapeHtml(task.name)}</div>
+                <div class="task-meta">${escapeHtml(task.category)} • Duration: ${formatTime(task.duration)} • Paused: ${formatTime(task.totalPaused)}</div>
+              </div>
+            </div>
+            <div class="task-right">
+              <div style="font-weight:700">${formatTime(task.elapsed)}</div>
+              <div style="font-size:12px;color:#ffd">${task.efficiency}% • Due: ${dueStr}</div>
+            </div>
+          </div>
+          <div class="task-actions">
+            <button onclick="confirmAction('startTask', ${task.id})">Start</button>
+            <button onclick="confirmAction('pauseTask', ${task.id})">Pause</button>
+            <button onclick="confirmAction('resumeTask', ${task.id})">Resume</button>
+            <button onclick="confirmAction('stopTask', ${task.id})">Stop</button>
+            <button onclick="confirmAction('completeTask', ${task.id})">Complete</button>
+            <button class="danger" onclick="confirmAction('deleteTask', ${task.id})">Delete</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+
+      // stats
+      const total = tasks.length;
+      const completed = tasks.filter(t=>t.status==='completed').length;
+      const pending = total - completed;
+      const avgEff = total ? Math.floor(tasks.reduce((a,b)=>a+(b.efficiency||0),0)/total) : 0;
+
+      document.getElementById('statTotal').textContent = `Total tasks: ${total}`;
+      document.getElementById('statCompleted').textContent = `Completed: ${completed}`;
+      document.getElementById('statPending').textContent = `Pending: ${pending}`;
+      document.getElementById('statAvgEff').textContent = `Avg Efficiency: ${avgEff}%`;
+
+      const percent = total ? Math.floor((completed/total)*100):0;
+      document.getElementById('progressText').textContent = `Task Completion: ${percent}%`;
+      document.getElementById('progressFill').style.width = percent + '%';
+      document.getElementById('pointsText').textContent = `Points: ${points}`;
+
+      // deleted list
+      const dlist = document.getElementById('deletedList');
+      dlist.innerHTML = '';
+      if(deletedTasks.length===0){
+        dlist.innerHTML = '<div style="color:#9fb">No deleted tasks</div>';
+      } else {
+        deletedTasks.slice().reverse().forEach(d=>{
+          const el = document.createElement('div');
+          el.className = 'deleted-item';
+          el.innerHTML = `<div>${escapeHtml(d.name)} <span style="color:#ffd">[${escapeHtml(d.category)}]</span></div>
+                          <div><button onclick="confirmAction('restoreDeleted', ${d.id})">Restore</button></div>`;
+          dlist.appendChild(el);
+        });
+      }
+
+      saveState();
+    }
+
+    /* ---------- modals & custom duration ---------- */
+    function openModal(id){
+      const m = document.getElementById(id);
+      if(m){ m.classList.add('open'); m.setAttribute('aria-hidden','false'); }
+    }
+    function closeModalById(id){
+      const m = document.getElementById(id);
+      if(m){ m.classList.remove('open'); m.setAttribute('aria-hidden','true'); }
+    }
+
+    // custom modal flow
+    function onTimeSelectChange(value){
+      if(value === '__custom__'){
+        // open custom modal
+        document.getElementById('customDurationInput').value = '';
+        document.getElementById('customError').style.display = 'none';
+        openModal('customModal');
+      } else {
+        // store selection value in a temporary attribute used by addTask()
+        document.getElementById('taskTimeSelect').dataset.selected = value;
+      }
+    }
+
+    function closeCustomModal(){
+      // clear custom option if any
+      document.getElementById('taskTimeSelect').value = '';
+      closeModalById('customModal');
+    }
+
+    function confirmCustomDuration(){
+      const val = document.getElementById('customDurationInput').value.trim();
+      if(!val){
+        showCustomError('Please enter a duration (e.g. +0.5h or +30m)');
+        return;
+      }
+      const secs = parseDuration(val);
+      if(secs <= 0){
+        showCustomError('Invalid duration. Use +0.5h, +30m, +1w etc.');
+        return;
+      }
+      // insert a custom option (remove previous custom)
+      const sel = document.getElementById('taskTimeSelect');
+      const prev = sel.querySelector('option[data-custom="1"]');
+      if(prev) prev.remove();
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.text = val;
+      opt.setAttribute('data-custom','1');
+      sel.appendChild(opt);
+      sel.value = val;
+      sel.dataset.selected = val;
+      closeModalById('customModal');
+    }
+
+    function showCustomError(msg){
+      const el = document.getElementById('customError');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    /* ---------- confirm wrapper ---------- */
+    function confirmAction(action, id=null){
+      pendingAction = action; pendingArgs = id===null?null:id;
+      const modal = document.getElementById('confirmModal');
+      const title = document.getElementById('confirmTitle');
+      const body = document.getElementById('confirmBody');
+
+      const friendly = {
+        startTask: 'start this task?',
+        pauseTask: 'pause this task?',
+        resumeTask: 'resume this task?',
+        stopTask: 'stop this task?',
+        completeTask: 'mark this task as complete?',
+        deleteTask: 'delete this task (move to trash)?',
+        clearCompleted: 'clear all completed tasks?',
+        emptyTrash: 'permanently empty trash? (deleted tasks will be lost)',
+        restoreDeleted: 'restore this deleted task?',
+        deleteFromTrash: 'delete this task permanently?'
+      };
+
+      title.textContent = 'Are you sure?';
+      const ask = friendly[action] || 'perform this action?';
+      body.textContent = 'Do you want to ' + ask;
+      openModal('confirmModal');
+    }
+
+    function closeModal(){ pendingAction = null; pendingArgs = null; closeModalById('confirmModal'); }
+
+    function proceedAction(){
+      if(!pendingAction){ closeModal(); return; }
+      const action = pendingAction; const id = pendingArgs;
+      pendingAction = null; pendingArgs = null;
+      closeModalById('confirmModal');
+
+      switch(action){
+        case 'startTask': startTask(id); break;
+        case 'pauseTask': pauseTask(id); break;
+        case 'resumeTask': resumeTask(id); break;
+        case 'stopTask': stopTask(id); break;
+        case 'completeTask': completeTask(id); break;
+        case 'deleteTask': deleteTask(id); break;
+        case 'clearCompleted': clearCompleted(); break;
+        case 'emptyTrash': emptyTrash(); break;
+        case 'restoreDeleted': restoreDeleted(id); break;
+        case 'deleteFromTrash': deleteFromTrash(id); break;
+        default: console.warn('Unknown action', action);
+      }
+    }
+
+    /* ---------- actions ---------- */
+    function addTask(){
+      const name = document.getElementById('taskName').value.trim();
+      const sel = document.getElementById('taskTimeSelect');
+      const timeVal = sel.value || sel.dataset.selected || '';
+      const category = document.getElementById('taskCategory').value || 'General';
+
+      if(!name){ alert('Please enter a task name'); return; }
+      if(!timeVal){ alert('Please select a duration (or Custom...)'); return; }
+
+      const dur = parseDuration(timeVal);
+      if(dur <= 0){ alert('Invalid duration. Use formats like +0.5h or +30m'); return; }
+
+      const now = nowMs(); const dueTime = new Date(now + dur*1000);
+      const newTask = {
+        id: Math.floor(now + Math.random()*999),
+        name, category, duration: dur, dueTime,
+        elapsed: 0, status: 'pending', efficiency: 0, points: 0,
+        totalPaused: 0, pauseStart: null
+      };
+      tasks.push(newTask);
+      document.getElementById('taskName').value=''; sel.value=''; delete sel.dataset.selected;
+      render();
+    }
+
+    function startTask(id){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      if(t.status === 'completed' || t.status === 'stopped') return;
+      t.status = 'running';
+      if(!t.dueTime) t.dueTime = new Date(nowMs() + (t.duration - t.elapsed)*1000);
+      render();
+    }
+
+    function pauseTask(id){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      if(t.status !== 'running') return;
+      t.status = 'paused';
+      t.pauseStart = nowMs();
+      render();
+    }
+
+    function resumeTask(id){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      if(t.status !== 'paused') return;
+      if(t.pauseStart){
+        const pauseMs = nowMs() - t.pauseStart;
+        const pauseSec = Math.round(pauseMs/1000);
+        t.totalPaused = (t.totalPaused||0) + pauseSec;
+        t.duration = (t.duration||0) + pauseSec;                     // extend allowed duration
+        if(t.dueTime) t.dueTime = new Date(t.dueTime.getTime() + pauseMs); // shift due time forward
+        t.pauseStart = null;
+      }
+      t.status = 'running';
+      render();
+    }
+
+    function stopTask(id){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      t.status = 'stopped';
+      t.efficiency = Math.min(100, Math.floor((t.elapsed / (t.duration||1)) * 100));
+      render();
+    }
+
+    function completeTask(id){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      t.status = 'completed';
+      const saved = Math.max(0, (t.duration || 0) - t.elapsed);
+      const reward = Math.floor(saved / 60); // 1 point per saved minute
+      t.points = reward; points += reward;
+      t.efficiency = Math.min(100, Math.floor((t.elapsed / (t.duration||1)) * 100));
+      render();
+    }
+
+    function deleteTask(id){
+      const idx = tasks.findIndex(x=>x.id===id); if(idx===-1) return;
+      const t = tasks.splice(idx,1)[0];
+      deletedTasks.push({...t, deletedAt: nowMs()});
+      render();
+    }
+
+    function clearCompleted(){
+      const toDelete = tasks.filter(t=>t.status==='completed');
+      toDelete.forEach(t=> deletedTasks.push({...t, deletedAt: nowMs()}));
+      tasks = tasks.filter(t=>t.status!=='completed');
+      render();
+    }
+
+    function emptyTrash(){ deletedTasks = []; render(); }
+
+    function restoreDeleted(id){
+      const idx = deletedTasks.findIndex(d=>d.id===id); if(idx===-1) return;
+      const item = deletedTasks[idx];
+      if((item.efficiency||0) >= 100){
+        alert('Cannot restore — item has 100% efficiency (already complete).'); return;
+      }
+      tasks.push({...item, deletedAt:null});
+      deletedTasks.splice(idx,1);
+      render();
+    }
+
+    function deleteFromTrash(id){
+      const idx = deletedTasks.findIndex(d=>d.id===id); if(idx===-1) return;
+      deletedTasks.splice(idx,1);
+      render();
+    }
+
+    /* ---------- deleted restore modal ---------- */
+    function openDeletedRestore(){
+      const root = document.getElementById('restoreList');
+      root.innerHTML = '';
+      if(deletedTasks.length===0){ root.innerHTML = '<div style="color:#9fb">Trash is empty</div>'; }
+      else {
+        deletedTasks.slice().reverse().forEach(d=>{
+          const div = document.createElement('div');
+          div.style.padding='8px'; div.style.borderBottom='1px solid rgba(255,255,255,0.03)';
+          const name = escapeHtml(d.name); const cat = escapeHtml(d.category);
+          const eff = d.efficiency||0; const dur = formatTime(d.duration||0);
+          div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>${name}</strong> <span style="color:#ffd">[${cat}]</span><br/><small style="color:#cfe">Duration: ${dur} • Efficiency: ${eff}%</small></div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button style="border:1px solid var(--accent);background:transparent;color:var(--accent);padding:8px;border-radius:6px;cursor:pointer" onclick="confirmAction('restoreDeleted', ${d.id})">Restore</button>
+              <button style="border:1px solid var(--danger);background:transparent;color:var(--danger);padding:8px;border-radius:6px;cursor:pointer" onclick="confirmAction('deleteFromTrash', ${d.id})">Delete Permanently</button>
+            </div>
+          </div>`;
+          root.appendChild(div);
+        });
+      }
+      openModal('restoreModal');
+    }
+    function closeRestoreModal(){ closeModalById('restoreModal'); }
+
+    /* ---------- global tick ---------- */
+    function globalTickFn(){
+      let changed = false;
+      tasks.forEach(t=>{
+        if(t.status === 'running'){
+          t.elapsed = (t.elapsed||0) + 1;
+          if(t.elapsed >= (t.duration||0)){
+            t.status = 'completed';
+            t.efficiency = 100;
+            t.points = 0;
+            changed = true;
+          } else {
+            t.efficiency = Math.min(100, Math.floor((t.elapsed / (t.duration||1)) * 100));
+            changed = true;
+          }
+        }
+      });
+      if(changed) render();
+    }
+
+    /* ---------- initial restore prompt & persistence ---------- */
+    function promptRestoreOnLoad(){
+      const s = localStorage.getItem('tm_tasks');
+      if(!s) return;
+      try{
+        const parsed = JSON.parse(s);
+        const needsRestore = parsed.some(p => (p.efficiency || 0) < 100 || p.status !== 'completed');
+        if(needsRestore){
+          setTimeout(()=>{
+            const ok = confirm('Found saved tasks from previous session. Restore them? (If no, saved tasks will be cleared.)');
+            if(ok){ loadState(); render(); }
+            else { localStorage.removeItem('tm_tasks'); localStorage.removeItem('tm_deleted'); localStorage.removeItem('tm_points'); }
+          }, 200);
+        } else {
+          localStorage.removeItem('tm_tasks');
+        }
+      }catch(e){}
+    }
+
+    /* ---------- init ---------- */
+    function init(){
+      loadState();
+      if(tasks.length===0 && deletedTasks.length===0 && !localStorage.getItem('tm_tasks')) {}
+      else promptRestoreOnLoad();
+      render();
+      if(globalTick) clearInterval(globalTick);
+      globalTick = setInterval(globalTickFn, 1000);
+      document.getElementById('taskName').addEventListener('keydown',(e)=>{ if(e.key === 'Enter') addTask(); });
+    }
+
+    // expose globals (for inline onclick)
+    window.startTask = startTask; window.pauseTask = pauseTask; window.resumeTask = resumeTask;
+    window.stopTask = stopTask; window.completeTask = completeTask; window.deleteTask = deleteTask;
+    window.clearCompleted = clearCompleted; window.emptyTrash = emptyTrash; window.restoreDeleted = restoreDeleted;
+    window.deleteFromTrash = deleteFromTrash;
+
+    // small helpers to control modal by id
+    function openModal(id){ const m=document.getElementById(id); if(m){ m.classList.add('open'); m.setAttribute('aria-hidden','false'); } }
+    function closeModalById(id){ const m=document.getElementById(id); if(m){ m.classList.remove('open'); m.setAttribute('aria-hidden','true'); } }
+
+    init();
+  </script>
+</body>
+</html>
